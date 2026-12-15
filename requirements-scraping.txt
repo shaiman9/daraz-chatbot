@@ -1,0 +1,4 @@
+jupyterlab>=4,<5
+selenium>=4.12,<5
+pandas>=2.2,<4
+mysql-connector-python>=9,<10

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Dashboard — Daraz Chatbot</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <style>
+        /* ── Reset & Base ─────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-1:       #0a0e1a;
+            --bg-2:       #0f1629;
+            --glass-bg:   rgba(255,255,255,0.04);
+            --glass-bd:   rgba(255,255,255,0.09);
+            --glass-blur: blur(18px);
+            --text:       #e2e8f0;
+            --text-dim:   #94a3b8;
+            --radius-lg:  20px;
+            --radius-md:  14px;
+            --shadow:     0 8px 32px rgba(0,0,0,0.45);
+        }
+
+        html, body {
+            min-height: 100vh;
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-1);
+            color: var(--text);
+            overflow-x: hidden;
+        }
+
+        /* ── Animated Gradient Background ────────────────── */
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background:
+                radial-gradient(ellipse 80% 80% at 20% 20%,  rgba(124,58,237,0.18) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 60% at 80% 10%,  rgba(168,85,247,0.13) 0%, transparent 55%),
+                radial-gradient(ellipse 70% 70% at 50% 90%,  rgba(232,121,249,0.10) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 50% at 90% 80%,  rgba(245,158,11,0.07) 0%, transparent 50%);
+            animation: bgShift 12s ease-in-out infinite alternate;
+            pointer-events: none;
+            z-index: 0;
+        }
+        @keyframes bgShift {
+            0%   { opacity: 1; transform: scale(1) rotate(0deg); }
+            50%  { opacity: .85; transform: scale(1.04) rotate(1deg); }
+            100% { opacity: 1; transform: scale(1.02) rotate(-1deg); }
+        }
+
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(70px);
+            opacity: 0.12;
+            pointer-events: none;
+            animation: orbFloat 18s ease-in-out infinite alternate;
+            z-index: 0;
+        }
+        .orb-1 { width:400px; height:400px; top:-100px; left:-100px; background:#7c3aed; animation-delay:0s; }
+        .orb-2 { width:300px; height:300px; top:50%; right:-80px; background:#e879f9; animation-delay:-6s; }
+        .orb-3 { width:250px; height:250px; bottom:-60px; left:30%; background:#a855f7; animation-delay:-12s; }
+        @keyframes orbFloat {
+            0%   { transform: translate(0,0) scale(1); }
+            100% { transform: translate(30px,40px) scale(1.1); }
+        }
+
+        #app {
+            position: relative; z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* ── Header ───────────────────────────────────────── */
+        header {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-bd);
+            backdrop-filter: var(--glass-blur);
+            border-radius: var(--radius-lg);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: var(--shadow);
+        }
+        .header-title {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .logo {
+            width: 46px; height: 46px;
+            background: linear-gradient(135deg, #7c3aed, #e879f9);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 20px rgba(124,58,237,0.6);
+            overflow: hidden;
+        }
+        .logo img {
+            width: 100%; height: 100%; object-fit: contain;
+        }
+        h1 {
+            font-size: 1.5rem; font-weight: 700;
+            background: linear-gradient(90deg, #c4b5fd, #e879f9, #f59e0b);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .nav-link {
+            text-decoration: none;
+            color: #e2e8f0;
+            background: rgba(124,58,237,0.2);
+            border: 1px solid rgba(124,58,237,0.5);
+            padding: 8px 16px;
+            border-radius: var(--radius-md);
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        .nav-link:hover {
+            background: rgba(124,58,237,0.4);
+            transform: translateY(-2px);
+        }
+
+        /* ── Dashboard Grid ───────────────────────────────── */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 24px;
+        }
+        .card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-bd);
+            backdrop-filter: var(--glass-blur);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .card h2 {
+            font-size: 1.2rem;
+            color: #c4b5fd;
+            font-weight: 600;
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+
+    <div id="app">
+        <header>
+            <div class="header-title">
+                <div class="logo"><img src="/static/daraz_logo.jpg" alt="Daraz Logo"></div>
+                <h1>Daraz Mobile Analytics</h1>
+            </div>
+            <a href="/" class="nav-link">💬 Go to Chatbot</a>
+        </header>
+
+        <div class="dashboard-grid">
+            <div class="card">
+                <h2>📱 Phones by Brand</h2>
+                <div class="chart-container">
+                    <canvas id="brandChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>💰 Average Price by Brand (Rs.)</h2>
+                <div class="chart-container">
+                    <canvas id="priceChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>⭐ Rating Distribution</h2>
+                <div class="chart-container">
+                    <canvas id="ratingChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>🎯 Price vs Rating</h2>
+                <div class="chart-container">
+                    <canvas id="scatterChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Inject data from backend -->
+    <script id="dashboard-data" type="application/json">
+        {{ dashboard_data|tojson }}
+    </script>
+
+    <script>
+        // Set default Chart.js styles for dark theme
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.font.family = "'Outfit', sans-serif";
+        Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(15, 22, 41, 0.9)';
+        Chart.defaults.plugins.tooltip.titleColor = '#e2e8f0';
+        Chart.defaults.plugins.tooltip.bodyColor = '#cbd5e1';
+        Chart.defaults.plugins.tooltip.borderColor = 'rgba(124,58,237,0.5)';
+        Chart.defaults.plugins.tooltip.borderWidth = 1;
+        Chart.defaults.plugins.tooltip.padding = 10;
+        Chart.defaults.plugins.tooltip.cornerRadius = 8;
+
+        const gridOptions = {
+            color: 'rgba(255, 255, 255, 0.05)',
+            borderColor: 'transparent'
+        };
+
+        // Load data
+        const dataText = document.getElementById('dashboard-data').textContent;
+        const data = JSON.parse(dataText);
+
+        // Common gradient generator
+        function createGradient(ctx, colorStart, colorEnd) {
+            const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, colorStart);
+            gradient.addColorStop(1, colorEnd);
+            return gradient;
+        }
+
+        // 1. Phones by Brand (Bar Chart)
+        const ctxBrand = document.getElementById('brandChart').getContext('2d');
+        new Chart(ctxBrand, {
+            type: 'bar',
+            data: {
+                labels: data.brand_labels,
+                datasets: [{
+                    label: 'Number of Phones',
+                    data: data.brand_data,
+                    backgroundColor: createGradient(ctxBrand, 'rgba(124, 58, 237, 0.8)', 'rgba(168, 85, 247, 0.2)'),
+                    borderColor: 'rgba(168, 85, 247, 1)',
+                    borderWidth: 1,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: gridOptions, beginAtZero: true }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // 2. Average Price by Brand (Horizontal Bar)
+        const ctxPrice = document.getElementById('priceChart').getContext('2d');
+        new Chart(ctxPrice, {
+            type: 'bar',
+            data: {
+                labels: data.price_labels,
+                datasets: [{
+                    label: 'Avg Price (Rs.)',
+                    data: data.price_data,
+                    backgroundColor: createGradient(ctxPrice, 'rgba(245, 158, 11, 0.8)', 'rgba(245, 158, 11, 0.2)'),
+                    borderColor: 'rgba(245, 158, 11, 1)',
+                    borderWidth: 1,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y',
+                scales: {
+                    x: { grid: gridOptions, beginAtZero: true },
+                    y: { grid: { display: false } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // 3. Rating Distribution (Doughnut)
+        const ctxRating = document.getElementById('ratingChart').getContext('2d');
+        new Chart(ctxRating, {
+            type: 'doughnut',
+            data: {
+                labels: data.rating_labels,
+                datasets: [{
+                    data: data.rating_data,
+                    backgroundColor: [
+                        'rgba(239, 68, 68, 0.8)',   // < 3: Red
+                        'rgba(245, 158, 11, 0.8)',  // 3-3.9: Orange
+                        'rgba(52, 211, 153, 0.8)',  // 4-4.9: Emerald
+                        'rgba(16, 185, 129, 0.8)'   // 5: Green
+                    ],
+                    borderColor: 'rgba(10, 14, 26, 1)',
+                    borderWidth: 2,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'right' }
+                },
+                cutout: '70%'
+            }
+        });
+
+        // 4. Price vs Rating (Scatter)
+        const ctxScatter = document.getElementById('scatterChart').getContext('2d');
+        new Chart(ctxScatter, {
+            type: 'scatter',
+            data: {
+                datasets: [{
+                    label: 'Phones',
+                    data: data.scatter_data,
+                    backgroundColor: 'rgba(232, 121, 249, 0.6)',
+                    borderColor: 'rgba(232, 121, 249, 1)',
+                    borderWidth: 1,
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        grid: gridOptions,
+                        title: { display: true, text: 'Price (Rs.)', color: '#94a3b8' }
+                    },
+                    y: {
+                        grid: gridOptions,
+                        title: { display: true, text: 'Rating (Stars)', color: '#94a3b8' },
+                        min: 0, max: 5
+                    }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const pt = context.raw;
+                                return pt.brand + ' - Rs. ' + pt.x + ' (' + pt.y + ' ⭐)';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
